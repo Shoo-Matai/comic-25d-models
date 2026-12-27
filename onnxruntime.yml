@@ -1,0 +1,38 @@
+# Свой ONNX Runtime для карт глубины на телефоне. Запускается вручную: Actions → ONNX Runtime.
+# Готовые файлы — в артефакте onnxruntime-android, куда их класть — mobile-app/native/onnxruntime/README.md.
+name: ONNX Runtime
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      NDK: 27.1.12297006
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r mobile-app/native/onnxruntime/requirements.txt
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null || true
+          test -d "$ANDROID_HOME/ndk/$NDK"
+      - name: Build and check
+        run: |
+          ANDROID_NDK="$ANDROID_HOME/ndk/$NDK" \
+            bash mobile-app/native/onnxruntime/build.sh "$RUNNER_TEMP/ort"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: onnxruntime-android
+          path: ${{ runner.temp }}/ort/out
+          if-no-files-found: error
